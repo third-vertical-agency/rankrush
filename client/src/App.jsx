@@ -12,6 +12,7 @@ import Stats from "@/pages/Stats";
 import Profile from "@/pages/Profile";
 import Games from "./pages/Games";
 import IndiaExplorer from "./pages/games/IndiaExplorer";
+import LayersExplorer from "./pages/games/LayersExplorer";
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
             <Route path="profile" element={<Profile />} />
 
             <Route path="india-explorer" element={<IndiaExplorer />} />
+            <Route path="earth-layers" element={<LayersExplorer />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

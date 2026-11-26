@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Map, ArrowUpRight, Globe2, Lock } from "lucide-react";
+import { Map, ArrowUpRight, Globe2, Lock, Layers } from "lucide-react";
 
 const games = [
   {
@@ -14,6 +14,19 @@ const games = [
     iconColor: "text-cyan-500",
     status: "Available",
     path: "/india-explorer",
+  },
+  {
+    id: "earth-layers",
+    title: "Earth Layers Explorer",
+    description:
+      "Identify the layers of the atmosphere and Earth's interior from diagrams, and learn who discovered them.",
+    category: "SCIENCE",
+    difficulty: "Medium",
+    icon: Layers,
+    iconBg: "bg-amber-500/10",
+    iconColor: "text-amber-500",
+    status: "Available",
+    path: "/earth-layers",
   },
 ];
 
@@ -41,7 +54,7 @@ const Games = () => {
             <h2 className="text-lg font-semibold">Available Games</h2>
 
             <span className="text-xs text-muted-foreground">
-              {games.length} game available
+              {games.length} {games.length === 1 ? "game" : "games"} available
             </span>
           </div>
 

@@ -13,4 +13,13 @@ export const games = [
     icon: "🧮",
     gradient: "from-amber-500 to-orange-600",
   },
+  // data/games.js — copy the fields your other entries use
+  {
+    id: "earth-layers",
+    title: "Earth Layers Explorer",
+    description: "Atmosphere & Earth's interior",
+    icon: "🧮",
+    gradient: "from-amber-500 to-orange-600",
+    path: "/games/earth-layers",
+  },
 ];
