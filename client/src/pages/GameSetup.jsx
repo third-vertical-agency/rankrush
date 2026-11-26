@@ -1,8 +1,9 @@
+// pages/GameSetup.jsx
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, Navigate } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { games } from "@/data/games";
+import { quizGames } from "@/data/games";
 import { cn } from "@/lib/utils";
 
 const COUNTS = [10, 20, 30];
@@ -15,12 +16,12 @@ const LEVELS = [
 export default function GameSetup() {
   const { gameId } = useParams();
   const navigate = useNavigate();
-  const game = games.find((g) => g.id === gameId);
 
   const [count, setCount] = useState(10);
   const [difficulty, setDifficulty] = useState("easy");
 
-  if (!game) return null;
+  const game = quizGames.find((g) => g.id === gameId);
+  if (!game) return <Navigate to="/games" replace />;
 
   return (
     <div className="flex min-h-dvh flex-col px-4 pt-6">

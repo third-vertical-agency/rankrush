@@ -1,14 +1,15 @@
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
+import { getGamePath } from "@/data/games";
 
 export default function GameCard({ game }) {
   return (
     <Link
-      to={`/play/${game.id}`}
+      to={getGamePath(game)}
       className="flex items-center gap-4 rounded-2xl border bg-card p-4 transition active:scale-[0.98]"
     >
       <div
-        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${game.gradient} text-xl`}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-linear-to-br ${game.gradient} text-xl`}
       >
         {game.icon}
       </div>

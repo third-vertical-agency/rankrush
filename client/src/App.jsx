@@ -22,8 +22,6 @@ export default function App() {
           <Route element={<MainLayout />}>
             <Route index element={<Home />} />
 
-            <Route path="games" element={<Games />} />
-
             <Route path="play/:gameId" element={<GameSetup />} />
             <Route path="play/:gameId/quiz" element={<Quiz />} />
             <Route path="play/:gameId/result" element={<Result />} />
@@ -31,8 +29,9 @@ export default function App() {
             <Route path="stats" element={<Stats />} />
             <Route path="profile" element={<Profile />} />
 
-            <Route path="india-explorer" element={<IndiaExplorer />} />
-            <Route path="earth-layers" element={<LayersExplorer />} />
+            <Route path="games" element={<Games />} />
+            <Route path="games/india-explorer" element={<IndiaExplorer />} />
+            <Route path="games/earth-layers" element={<LayersExplorer />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
