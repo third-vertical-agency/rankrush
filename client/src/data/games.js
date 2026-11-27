@@ -1,4 +1,3 @@
-// data/games.js
 export const games = [
   {
     id: "alpha-number",
@@ -42,6 +41,17 @@ export const games = [
     difficulty: "Medium",
     icon: "🌍",
     gradient: "from-emerald-500 to-teal-600",
+    status: "Available",
+  },
+  {
+    id: "continents-explorer",
+    type: "explorer",
+    title: "Continents Explorer",
+    description: "7 continents — map, rankings, peaks, rivers and deserts.",
+    category: "GEOGRAPHY",
+    difficulty: "Easy",
+    icon: "🧭",
+    gradient: "from-sky-500 to-indigo-600",
     status: "Available",
   },
   {
