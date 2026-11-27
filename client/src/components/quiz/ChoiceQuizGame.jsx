@@ -32,6 +32,7 @@ function scrollBehavior() {
  * - visualTitle(question), kindLabels     visual panel header
  * - visualClassName                       size of the visual area (e.g. "aspect-[96/50]")
  * - renderVisual({ question, highlightId, correctId, wrongId, showLabels, onPick })
+ *                                         optional; without it there is no visual panel
  * - showWrongOnVisual(question)           false when the picked option isn't drawn on the visual
  * - tapHint                               hint for "tap" questions
  * - optionLayout                          "list" | "grid"
@@ -169,27 +170,27 @@ export default function ChoiceQuizGame({
   if (!q) return null;
 
   const isTap = q.kind === "tap";
+  const title = typeof visualTitle === "function" ? visualTitle(q) : visualTitle;
 
   return (
     <>
-      <Panel
-        title={typeof visualTitle === "function" ? visualTitle(q) : visualTitle}
-        tag={kindLabels[q.kind]}
-      >
-        <VisualCanvas className={visualClassName}>
-          {renderVisual({
-            question: q,
-            highlightId: !answered && q.kind === "image" ? q.highlightId : null,
-            correctId: answered ? q.revealId : null,
-            wrongId:
-              answered && !current.correct && showWrongOnVisual(q)
-                ? current.pickedId
-                : null,
-            showLabels: answered,
-            onPick: isTap && !answered ? select : undefined,
-          })}
-        </VisualCanvas>
-      </Panel>
+      {renderVisual && (
+        <Panel title={title} tag={kindLabels[q.kind]}>
+          <VisualCanvas className={visualClassName}>
+            {renderVisual({
+              question: q,
+              highlightId: !answered && q.kind === "image" ? q.highlightId : null,
+              correctId: answered ? q.revealId : null,
+              wrongId:
+                answered && !current.correct && showWrongOnVisual(q)
+                  ? current.pickedId
+                  : null,
+              showLabels: answered,
+              onPick: isTap && !answered ? select : undefined,
+            })}
+          </VisualCanvas>
+        </Panel>
+      )}
 
       <Panel className="space-y-4 p-4">
         <QuizHeader
@@ -199,6 +200,18 @@ export default function ChoiceQuizGame({
           streak={streak}
           progress={quiz.progress}
         />
+
+        {/* Without a visual panel, show its title / question type here instead. */}
+        {!renderVisual && (title || kindLabels[q.kind]) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider">
+            {title && <span className="text-muted-foreground">{title}</span>}
+            {kindLabels[q.kind] && (
+              <span className="text-cyan-700 dark:text-cyan-400">
+                {kindLabels[q.kind]}
+              </span>
+            )}
+          </div>
+        )}
 
         <div>
           <h2 className="text-lg font-bold leading-snug">{q.prompt}</h2>

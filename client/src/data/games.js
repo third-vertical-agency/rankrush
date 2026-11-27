@@ -55,6 +55,17 @@ export const games = [
     status: "Available",
   },
   {
+    id: "medieval-history",
+    type: "explorer",
+    title: "Medieval India",
+    description: "Sultanate, Mughals, Bhakti & Sufi — SSC exam practice.",
+    category: "HISTORY",
+    difficulty: "Medium",
+    icon: "🏰",
+    gradient: "from-amber-500 to-rose-600",
+    status: "Available",
+  },
+  {
     id: "world-explorer",
     type: "explorer",
     title: "World Explorer",

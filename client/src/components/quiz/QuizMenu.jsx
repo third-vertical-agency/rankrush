@@ -15,6 +15,8 @@ export default function QuizMenu({
   studyLabel,
   onStart,
   onStudy,
+  startDisabled = false,
+  notice,
 }) {
   return (
     <Panel className="p-4">
@@ -31,8 +33,14 @@ export default function QuizMenu({
         </span>
       </div>
 
+      {notice && (
+        <p role="status" className="mb-3 text-sm text-muted-foreground">
+          {notice}
+        </p>
+      )}
+
       <div className="space-y-2">
-        <QuizButton onClick={onStart}>
+        <QuizButton onClick={onStart} disabled={startDisabled}>
           {startLabel} <ArrowRight className="size-4" />
         </QuizButton>
         {onStudy && (

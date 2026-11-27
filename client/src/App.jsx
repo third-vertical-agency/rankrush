@@ -14,6 +14,7 @@ import Games from "./pages/Games";
 import IndiaExplorer from "./pages/games/IndiaExplorer";
 import LayersExplorer from "./pages/games/LayersExplorer";
 import ContinentsExplorer from "./pages/games/ContinentsExplorer";
+import MedievalExplorer from "./pages/games/MedievalExplorer";
 
 export default function App() {
   return (
@@ -36,6 +37,10 @@ export default function App() {
             <Route
               path="/games/continents-explorer"
               element={<ContinentsExplorer />}
+            />
+            <Route
+              path="games/medieval-history"
+              element={<MedievalExplorer />}
             />
 
             <Route path="*" element={<Navigate to="/" replace />} />

@@ -7,7 +7,7 @@ const COLUMNS = {
 };
 
 // Single-select grid of option cards (topics, game modes).
-// items: [{ id, label, desc?, emoji? }]; `columns`: 1 | 2 | 3 (3 uses a compact stacked card).
+// items: [{ id, label, desc?, emoji?, disabled? }]; `columns`: 1 | 2 | 3 (3 uses a compact stacked card).
 export default function ChoiceGrid({
   items,
   value,
@@ -30,9 +30,10 @@ export default function ChoiceGrid({
             key={item.id}
             type="button"
             aria-pressed={selected}
+            disabled={item.disabled}
             onClick={() => onChange(item.id)}
             className={cn(
-              "min-h-12 rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              "min-h-12 rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-40",
               compact && "flex flex-col items-center gap-1 text-center",
               selected
                 ? "border-cyan-500 bg-cyan-500/10 ring-1 ring-cyan-500"
