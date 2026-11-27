@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { X } from "lucide-react";
+import { Check, X } from "lucide-react";
+
+import QuizButton from "@/components/quiz/QuizButton";
+import QuizHeader from "@/components/quiz/QuizHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Progress } from "@/components/ui/progress";
 import { generators, normalize } from "@/lib/generators";
+import { recordRound } from "@/lib/history";
 import { cn } from "@/lib/utils";
 
 export default function Quiz() {
@@ -25,10 +28,12 @@ export default function Quiz() {
   const [input, setInput] = useState("");
   const [status, setStatus] = useState("idle"); // idle | correct | wrong
   const [score, setScore] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
+  const [startedAt] = useState(() => Date.now());
 
   const inputRef = useRef(null);
   const timerRef = useRef(null);
-  const startedAt = useRef(Date.now());
 
   const q = questions[index];
 
@@ -49,8 +54,12 @@ export default function Quiz() {
 
     const ok = normalize(input) === normalize(q.answer);
     const newScore = score + (ok ? 1 : 0);
+    const newStreak = ok ? streak + 1 : 0;
+    const newBestStreak = Math.max(bestStreak, newStreak);
 
     setScore(newScore);
+    setStreak(newStreak);
+    setBestStreak(newBestStreak);
     setStatus(ok ? "correct" : "wrong");
 
     timerRef.current = setTimeout(
@@ -59,9 +68,22 @@ export default function Quiz() {
         setInput("");
 
         if (index + 1 >= questions.length) {
-          const time = Math.round((Date.now() - startedAt.current) / 1000);
+          const time = Math.round((Date.now() - startedAt) / 1000);
+          const total = questions.length;
+          // Score is the raw correct count, so bests are kept per difficulty
+          // AND round length (a 30-question round can't be beaten in 10).
+          const { isNewBest } = recordRound({
+            gameId,
+            variant: `${difficulty}:${total}`,
+            variantLabel: `${difficulty.charAt(0).toUpperCase()}${difficulty.slice(1)} · ${total} questions`,
+            score: newScore,
+            correct: newScore,
+            total: questions.length,
+            durationSec: time,
+            bestStreak: newBestStreak,
+          });
           navigate(
-            `/play/${gameId}/result?score=${newScore}&total=${questions.length}&time=${time}`,
+            `/play/${gameId}/result?score=${newScore}&total=${questions.length}&time=${time}${isNewBest ? "&newBest=1" : ""}`,
             { replace: true },
           );
         } else {
@@ -74,17 +96,25 @@ export default function Quiz() {
 
   return (
     <div className="flex min-h-dvh flex-col px-4">
-      <header className="flex items-center gap-3 py-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-          <X className="h-5 w-5" />
+      <header className="flex items-center gap-2 py-4">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Quit quiz"
+          className="-ml-2 size-11 shrink-0 rounded-full text-muted-foreground"
+          onClick={() => navigate(-1)}
+        >
+          <X aria-hidden="true" className="size-5" />
         </Button>
-        <Progress
-          value={(index / questions.length) * 100}
-          className="h-2 flex-1"
-        />
-        <span className="w-12 text-right text-sm font-medium tabular-nums text-muted-foreground">
-          {index + 1}/{questions.length}
-        </span>
+        <div className="min-w-0 flex-1">
+          <QuizHeader
+            index={index}
+            total={questions.length}
+            score={score}
+            streak={streak}
+            progress={(index / questions.length) * 100}
+          />
+        </div>
       </header>
 
       <div className="flex flex-1 flex-col items-center justify-center gap-6 pb-16">
@@ -107,31 +137,42 @@ export default function Quiz() {
             placeholder={q?.inputMode === "numeric" ? "Number" : "Letter"}
             className={cn(
               "h-14 text-center text-2xl font-semibold",
-              status === "correct" && "border-emerald-500 text-emerald-600",
-              status === "wrong" && "border-red-500 text-red-600",
+              status === "correct" &&
+                "border-emerald-500 text-emerald-700 disabled:opacity-100 dark:text-emerald-400",
+              status === "wrong" &&
+                "border-red-500 text-red-700 disabled:opacity-100 dark:text-red-400",
             )}
           />
 
-          {status === "wrong" && (
-            <p className="text-center text-sm text-muted-foreground">
-              Correct answer:{" "}
-              <span className="font-semibold text-foreground">{q.answer}</span>
-            </p>
-          )}
+          {/* Always mounted so screen readers announce each verdict. */}
+          <p
+            role="status"
+            className="flex min-h-5 items-center justify-center gap-1.5 text-center text-sm"
+          >
+            {status === "correct" && (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400">
+                <Check aria-hidden="true" className="size-4 shrink-0" />
+                Correct!
+              </span>
+            )}
+            {status === "wrong" && q && (
+              <span className="inline-flex items-center gap-1.5 text-red-700 dark:text-red-400">
+                <X aria-hidden="true" className="size-4 shrink-0" />
+                <span>
+                  Correct answer:{" "}
+                  <span className="font-semibold">{q.answer}</span>
+                </span>
+              </span>
+            )}
+          </p>
 
-          <Button
+          <QuizButton
             type="submit"
-            size="lg"
-            className="h-12 w-full text-base"
             disabled={!input.trim() || status !== "idle"}
           >
             Check
-          </Button>
+          </QuizButton>
         </form>
-
-        <p className="text-sm text-muted-foreground">
-          Score <span className="font-semibold text-foreground">{score}</span>
-        </p>
       </div>
     </div>
   );

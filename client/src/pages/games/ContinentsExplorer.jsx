@@ -1,13 +1,27 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { ArrowRight } from "lucide-react";
 
 import WorldMap from "@/components/games/continents-game/WorldMap";
-import useContinentsQuiz from "@/hooks/useContinentsQuiz";
+import ChipPicker from "@/components/quiz/ChipPicker";
+import ChoiceGrid from "@/components/quiz/ChoiceGrid";
+import ChoiceQuizGame from "@/components/quiz/ChoiceQuizGame";
+import ExplorerShell from "@/components/quiz/ExplorerShell";
+import Panel, { VisualCanvas } from "@/components/quiz/Panel";
+import QuizButton from "@/components/quiz/QuizButton";
+import QuizMenu from "@/components/quiz/QuizMenu";
+import SectionLabel from "@/components/quiz/SectionLabel";
+import StatTile from "@/components/quiz/StatTile";
+import useHistory from "@/hooks/useHistory";
+import { buildContinentQuestions } from "@/lib/continentQuestions";
+import { getBest } from "@/lib/history";
 import {
   CONTINENTS,
   LANDMARKS,
   getContinent,
   getLandmark,
 } from "@/data/continents";
+
+const GAME_ID = "continents-explorer";
 
 const MODE_CHOICES = [
   {
@@ -37,13 +51,20 @@ const MODE_CHOICES = [
 ];
 
 const KIND_LABEL = {
-  image: "MAP",
-  tap: "TAP THE MAP",
-  clue: "CLUE",
-  rank: "RANKING",
-  landmark: "LANDMARK",
-  record: "RECORDS",
+  image: "Map",
+  tap: "Tap the map",
+  clue: "Clue",
+  rank: "Ranking",
+  landmark: "Landmark",
+  record: "Records",
 };
+
+const GRADES = [
+  { min: 90, title: "World Master", emoji: "🌏" },
+  { min: 70, title: "Globe Trotter", emoji: "✈️" },
+  { min: 50, title: "Map Reader", emoji: "🧭" },
+  { min: 0, title: "Keep Exploring", emoji: "🔭" },
+];
 
 const LANDMARK_GROUPS = [
   ["peak", "Peaks"],
@@ -54,101 +75,41 @@ const LANDMARK_GROUPS = [
   ["place", "Places"],
 ];
 
-const bestKey = (mode) => `continents-best:${mode}`;
+const MAP_AREA = "aspect-[96/50]";
 
-function readBest(key) {
-  try {
-    const value = window.localStorage.getItem(key);
-    return value === null ? null : Number(value);
-  } catch {
-    return null;
-  }
-}
-
-function writeBest(key, value) {
-  try {
-    window.localStorage.setItem(key, String(value));
-  } catch {
-    /* storage unavailable — best score just won't persist */
-  }
-}
+const modeLabel = (mode) =>
+  MODE_CHOICES.find((m) => m.id === mode)?.label ?? mode;
 
 /* ───────────────────────── menu ───────────────────────── */
 
 function Menu({ mode, setMode, onStart, onStudy }) {
-  const best = readBest(bestKey(mode));
+  const history = useHistory();
+  const best = getBest(GAME_ID, mode, history);
 
   return (
-    <div className="max-w-3xl mx-auto bg-[#171D25] border border-slate-800 rounded-2xl p-5 md:p-8">
-      <p className="text-xs text-slate-400 tracking-wider mb-3">
-        CHOOSE A GAME MODE
-      </p>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {MODE_CHOICES.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={mode === item.id}
-            onClick={() => setMode(item.id)}
-            className={`text-left rounded-xl border p-4 transition-colors ${
-              mode === item.id
-                ? "border-cyan-400 bg-cyan-500/10"
-                : "border-slate-700 bg-[#101419] hover:border-slate-500"
-            }`}
-          >
-            <div className="font-semibold">
-              <span className="mr-2">{item.emoji}</span>
-              {item.label}
-            </div>
-            <p className="text-xs text-slate-400 mt-1">{item.desc}</p>
-          </button>
-        ))}
+    <QuizMenu
+      rules="10 questions · +10 per correct answer · streak bonus up to +10"
+      best={best}
+      bestLabel="Best score"
+      onStart={onStart}
+      onStudy={onStudy}
+      studyLabel="Study the continents first"
+    >
+      <div>
+        <SectionLabel className="mb-3">Choose a game mode</SectionLabel>
+        <ChoiceGrid
+          label="Game mode"
+          items={MODE_CHOICES}
+          value={mode}
+          onChange={setMode}
+          columns={2}
+        />
       </div>
-
-      <div className="border-t border-slate-800 my-6" />
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 mb-4">
-        <span>
-          10 questions · +10 per correct answer · streak bonus up to +10
-        </span>
-        <span>
-          Best score: <b className="text-cyan-400">{best ?? "—"}</b>
-        </span>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={onStart}
-          className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg p-3 transition-colors"
-        >
-          Start game →
-        </button>
-        <button
-          type="button"
-          onClick={onStudy}
-          className="border border-slate-700 text-slate-300 rounded-lg p-3 hover:bg-slate-800"
-        >
-          Study the continents first
-        </button>
-      </div>
-    </div>
+    </QuizMenu>
   );
 }
 
 /* ───────────────────────── study ───────────────────────── */
-
-function Stat({ label, value }) {
-  return (
-    <div className="bg-[#202833] rounded-xl p-3">
-      <p className="text-[11px] text-slate-400 uppercase tracking-wide">
-        {label}
-      </p>
-      <p className="text-sm font-semibold mt-1">{value}</p>
-    </div>
-  );
-}
 
 function Study({ onPlay }) {
   const [selectedId, setSelectedId] = useState(null);
@@ -164,88 +125,86 @@ function Study({ onPlay }) {
   }
 
   return (
-    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 lg:gap-6 items-start">
-      <section className="bg-[#171D25] border border-slate-800 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 flex items-center justify-between border-b border-slate-800">
-          <h2 className="font-semibold">The 7 Continents</h2>
-          <span className="text-xs text-cyan-400">STUDY MODE</span>
-        </div>
-
-        <div className="aspect-[96/50] w-full p-2">
+    <>
+      <Panel title="The 7 Continents" tag="Study mode">
+        <VisualCanvas className={MAP_AREA}>
           <WorldMap
             showLabels
             highlightId={selectedId}
             onContinentClick={pick}
           />
-        </div>
-      </section>
+        </VisualCanvas>
+      </Panel>
 
-      <aside className="bg-[#171D25] border border-slate-800 rounded-2xl p-4 lg:p-5 h-fit lg:sticky lg:top-4">
-        <p className="text-xs text-slate-400 tracking-wider">
-          TAP A CONTINENT TO LEARN MORE
-        </p>
+      <Panel className="p-4">
+        <SectionLabel className="mb-3">Tap a continent to learn more</SectionLabel>
 
-        <div className="mt-3 flex flex-wrap gap-2">
-          {CONTINENTS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => pick(c.id)}
-              className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${
-                selectedId === c.id
-                  ? "border-cyan-400 bg-cyan-500/10 text-cyan-300"
-                  : "border-slate-700 text-slate-300 hover:bg-slate-800"
-              }`}
-            >
-              <span
-                className="inline-block w-2.5 h-2.5 rounded-full mr-2"
-                style={{ backgroundColor: c.color }}
-              />
-              {c.shortName ?? c.name}
-            </button>
-          ))}
-        </div>
+        <ChipPicker
+          label="Continents"
+          items={CONTINENTS.map((c) => ({
+            id: c.id,
+            label: c.shortName ?? c.name,
+            color: c.color,
+          }))}
+          value={selectedId}
+          onChange={pick}
+        />
 
         {selected ? (
           <div className="mt-5">
             <h2 className="text-xl font-bold">{selected.name}</h2>
-            <p className="text-sm text-slate-300 mt-1">{selected.summary}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {selected.summary}
+            </p>
 
-            <div className="grid grid-cols-2 gap-2 mt-4">
-              <Stat
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <StatTile
+                size="sm"
                 label="Area"
                 value={`${selected.area} (#${selected.areaRank})`}
               />
-              <Stat label="Countries" value={selected.countries || "None"} />
-              <Stat
+              <StatTile
+                size="sm"
+                label="Countries"
+                value={selected.countries || "None"}
+              />
+              <StatTile
+                size="sm"
                 label="Population"
                 value={`${selected.population} (#${selected.popRank})`}
               />
-              <Stat label="Highest peak" value={peak ? peak.name : "—"} />
-              <Stat
+              <StatTile
+                size="sm"
+                label="Highest peak"
+                value={peak ? peak.name : "—"}
+              />
+              <StatTile
+                size="sm"
                 label="Longest river"
                 value={river ? river.name : "No rivers (ice)"}
               />
             </div>
 
-            <ul className="mt-4 space-y-2 text-sm text-slate-300 list-disc pl-5">
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm">
               {selected.facts.map((f) => (
                 <li key={f}>{f}</li>
               ))}
             </ul>
 
-            <div className="mt-5 border-t border-slate-800 pt-4 space-y-3">
-              <p className="text-xs text-slate-400 tracking-wider">LANDMARKS</p>
+            <div className="mt-5 space-y-3 border-t pt-4">
+              <SectionLabel>Landmarks</SectionLabel>
               {LANDMARK_GROUPS.map(([type, title]) => {
                 const items = landmarks.filter((l) => l.type === type);
                 if (!items.length) return null;
                 return (
                   <div key={type}>
-                    <p className="text-xs text-cyan-400 mb-1">{title}</p>
+                    <p className="mb-1 text-xs font-semibold text-cyan-700 dark:text-cyan-400">
+                      {title}
+                    </p>
                     <ul className="space-y-1">
                       {items.map((l) => (
-                        <li key={l.id} className="text-xs text-slate-400">
-                          <span className="font-semibold text-slate-200">
+                        <li key={l.id} className="text-xs text-muted-foreground">
+                          <span className="font-semibold text-foreground">
                             {l.name}
                           </span>{" "}
                           — {l.note}
@@ -258,340 +217,18 @@ function Study({ onPlay }) {
             </div>
           </div>
         ) : (
-          <p className="mt-5 text-sm text-slate-400">
+          <p className="mt-5 text-sm text-muted-foreground">
             Pick a continent on the map or from the list above to see its size,
             population, countries, highest peak, longest river and famous
             landmarks.
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={onPlay}
-          className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg p-3 mt-6 transition-colors"
-        >
-          Ready — start the game →
-        </button>
-      </aside>
-    </div>
-  );
-}
-
-/* ───────────────────────── game ───────────────────────── */
-
-function gradeFor(pct) {
-  if (pct >= 90) return { title: "World Master", emoji: "🌏" };
-  if (pct >= 70) return { title: "Globe Trotter", emoji: "✈️" };
-  if (pct >= 50) return { title: "Map Reader", emoji: "🧭" };
-  return { title: "Keep Exploring", emoji: "🔭" };
-}
-
-function Result({ quiz, best, isNewBest, onMenu, onStudy }) {
-  const pct = quiz.total
-    ? Math.round((quiz.correctCount / quiz.total) * 100)
-    : 0;
-  const grade = gradeFor(pct);
-
-  return (
-    <div className="max-w-3xl mx-auto bg-[#171D25] border border-slate-800 rounded-2xl p-5 md:p-8">
-      <div className="text-center">
-        <div className="text-5xl mb-3">{grade.emoji}</div>
-        <h2 className="text-2xl font-bold">{grade.title}</h2>
-        <p className="text-slate-400 text-sm mt-1">
-          {quiz.correctCount} of {quiz.total} correct
-        </p>
-        {isNewBest && (
-          <p className="text-emerald-400 text-sm font-semibold mt-2">
-            🎉 New best score!
-          </p>
-        )}
-      </div>
-
-      <div className="grid grid-cols-3 gap-3 mt-6">
-        {[
-          ["SCORE", quiz.score],
-          ["ACCURACY", `${pct}%`],
-          ["BEST STREAK", quiz.bestStreak],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-[#202833] p-4 rounded-xl text-center">
-            <p className="text-xs text-slate-400">{label}</p>
-            <p className="text-2xl font-bold mt-1">{value}</p>
-          </div>
-        ))}
-      </div>
-
-      <p className="text-center text-xs text-slate-400 mt-3">
-        Best score for this mode:{" "}
-        <b className="text-cyan-400">{best ?? quiz.score}</b>
-      </p>
-
-      {quiz.missed.length > 0 && (
-        <div className="mt-8">
-          <p className="text-xs text-slate-400 tracking-wider mb-3">
-            REVIEW WHAT YOU MISSED
-          </p>
-          <ul className="space-y-3">
-            {quiz.missed.map(({ question: q }) => (
-              <li
-                key={q.key}
-                className="bg-[#101419] border border-slate-800 rounded-xl p-4"
-              >
-                <p className="text-sm font-semibold">{q.prompt}</p>
-                <p className="text-sm text-emerald-400 mt-1">
-                  Answer: {q.answerLabel}
-                </p>
-                <p className="text-xs text-slate-400 mt-2 leading-relaxed">
-                  {q.explanation}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8">
-        <button
-          type="button"
-          onClick={quiz.restart}
-          className="bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg p-3 transition-colors"
-        >
-          Play again
-        </button>
-        <button
-          type="button"
-          onClick={onStudy}
-          className="border border-slate-700 text-slate-300 rounded-lg p-3 hover:bg-slate-800"
-        >
-          Study continents
-        </button>
-        <button
-          type="button"
-          onClick={onMenu}
-          className="border border-slate-700 text-slate-300 rounded-lg p-3 hover:bg-slate-800"
-        >
-          Change mode
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function Game({ mode, onMenu, onStudy }) {
-  const quiz = useContinentsQuiz({ mode, count: 10 });
-  const {
-    question: q,
-    current,
-    answered,
-    index,
-    total,
-    score,
-    streak,
-    finished,
-    select,
-    next,
-  } = quiz;
-
-  const [best, setBest] = useState(() => readBest(bestKey(mode)));
-  const [isNewBest, setIsNewBest] = useState(false);
-  const savedRef = useRef(false);
-  const feedbackRef = useRef(null);
-  const firstRender = useRef(true);
-
-  // Save the best score once, when the round ends.
-  useEffect(() => {
-    if (!finished) {
-      savedRef.current = false;
-      setIsNewBest(false);
-      return;
-    }
-    if (savedRef.current) return;
-    savedRef.current = true;
-
-    const prev = readBest(bestKey(mode));
-    if (score > 0 && (prev === null || score > prev)) {
-      writeBest(bestKey(mode), score);
-      setBest(score);
-      setIsNewBest(true);
-    }
-  }, [finished, score, mode]);
-
-  // Keyboard: number keys pick an option, Enter goes to the next question.
-  useEffect(() => {
-    if (finished || !q) return undefined;
-
-    function onKey(event) {
-      const onControl =
-        event.target instanceof Element &&
-        event.target.closest("button,[role=button]");
-
-      if (event.key === "Enter" && answered && !onControl) {
-        event.preventDefault();
-        next();
-        return;
-      }
-
-      const n = Number(event.key);
-      if (!answered && n >= 1 && n <= q.options.length)
-        select(q.options[n - 1].id);
-    }
-
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [finished, q, answered, next, select]);
-
-  // Keep the feedback / Next button in view after answering; return to the top on a new question.
-  useEffect(() => {
-    if (answered)
-      feedbackRef.current?.scrollIntoView({
-        block: "nearest",
-        behavior: "smooth",
-      });
-  }, [answered]);
-
-  useEffect(() => {
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [index]);
-
-  if (finished) {
-    return (
-      <Result
-        quiz={quiz}
-        best={best}
-        isNewBest={isNewBest}
-        onMenu={onMenu}
-        onStudy={onStudy}
-      />
-    );
-  }
-  if (!q) return null;
-
-  const isTap = q.kind === "tap";
-  const highlightId = !answered && q.kind === "image" ? q.highlightId : null;
-  const correctId = answered ? q.revealId : null;
-  const wrongId =
-    answered && !current.correct && q.optionType !== "landmark"
-      ? current.pickedId
-      : null;
-
-  function optionClass(option) {
-    const base =
-      "w-full text-left rounded-lg border px-3 py-2.5 text-sm transition-colors flex items-center gap-2";
-    if (!answered) {
-      return `${base} border-slate-700 bg-[#101419] hover:border-cyan-400 hover:bg-slate-800`;
-    }
-    if (option.id === q.answerId)
-      return `${base} border-emerald-500 bg-emerald-500/10 text-emerald-300`;
-    if (option.id === current.pickedId)
-      return `${base} border-red-500 bg-red-500/10 text-red-300`;
-    return `${base} border-slate-800 bg-[#101419] text-slate-500 opacity-60`;
-  }
-
-  return (
-    <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 lg:gap-6 items-start">
-      {/* MAP */}
-      <section className="bg-[#171D25] border border-slate-800 rounded-2xl overflow-hidden">
-        <div className="px-5 py-3 flex justify-between items-center border-b border-slate-800">
-          <h2 className="font-semibold">World Map</h2>
-          <span className="text-xs text-cyan-400">{KIND_LABEL[q.kind]}</span>
-        </div>
-
-        <div className="aspect-[96/50] w-full p-2">
-          <WorldMap
-            highlightId={highlightId}
-            correctId={correctId}
-            wrongId={wrongId}
-            showLabels={answered}
-            onContinentClick={isTap && !answered ? select : undefined}
-          />
-        </div>
-      </section>
-
-      {/* QUESTION */}
-      <aside className="bg-[#171D25] border border-slate-800 rounded-2xl p-4 lg:p-5 h-fit lg:sticky lg:top-4">
-        <div className="flex justify-between items-center text-xs">
-          <span className="text-slate-400 tracking-wider">
-            QUESTION {index + 1} OF {total}
-          </span>
-          <span className="text-slate-300">
-            Score <b className="text-white">{score}</b>
-            {streak > 1 && (
-              <span className="ml-3 text-amber-400">🔥 {streak}</span>
-            )}
-          </span>
-        </div>
-
-        <div className="h-1.5 rounded-full bg-slate-700 overflow-hidden mt-3">
-          <div
-            className="h-full bg-cyan-400 transition-all duration-300"
-            style={{ width: `${quiz.progress}%` }}
-          />
-        </div>
-
-        <h2 className="text-lg lg:text-xl font-bold mt-4 leading-snug">
-          {q.prompt}
-        </h2>
-        {q.subPrompt && (
-          <p className="text-sm text-slate-400 mt-1">{q.subPrompt}</p>
-        )}
-        {isTap && !answered && (
-          <p className="text-sm text-slate-400 mt-1">
-            Tap the correct continent on the map.
-          </p>
-        )}
-
-        {q.options.length > 0 && (
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            {q.options.map((option, i) => (
-              <button
-                key={option.id}
-                type="button"
-                disabled={answered}
-                onClick={() => select(option.id)}
-                className={optionClass(option)}
-              >
-                <span className="hidden lg:inline-flex w-5 h-5 shrink-0 items-center justify-center rounded border border-slate-600 text-[10px] text-slate-400">
-                  {i + 1}
-                </span>
-                {option.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {answered && (
-          <div ref={feedbackRef} className="mt-4">
-            <div
-              className={`text-sm p-3 rounded-lg ${
-                current.correct
-                  ? "bg-emerald-500/10 text-emerald-400"
-                  : "bg-red-500/10 text-red-400"
-              }`}
-            >
-              {current.correct
-                ? `Correct! +${current.points} points`
-                : `Not quite — the answer is ${q.answerLabel}.`}
-            </div>
-
-            <button
-              type="button"
-              autoFocus
-              onClick={next}
-              className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg p-3 mt-3 transition-colors"
-            >
-              {index + 1 >= total ? "See results" : "Next question →"}
-            </button>
-
-            <p className="text-xs text-slate-400 mt-3 leading-relaxed">
-              {q.explanation}
-            </p>
-          </div>
-        )}
-      </aside>
-    </div>
+        <QuizButton className="mt-6" onClick={onPlay}>
+          Ready — start the game <ArrowRight className="size-4" />
+        </QuizButton>
+      </Panel>
+    </>
   );
 }
 
@@ -608,32 +245,23 @@ export default function ContinentsExplorer() {
   }
 
   return (
-    <main className="min-h-screen bg-[#101419] text-white p-4 md:p-8">
-      <header className="max-w-7xl mx-auto flex justify-between items-center mb-4 md:mb-6">
-        <div>
-          <p className="text-cyan-400 text-xs tracking-[0.25em] font-bold">
-            GEOGRAPHY / WORLD
-          </p>
-          <h1 className="text-2xl md:text-3xl font-bold mt-1">
-            Continents Explorer
-          </h1>
-          <p className="text-slate-400 text-sm mt-1 hidden sm:block">
-            Learn the 7 continents — where they are, how they rank, and their
-            famous landmarks.
-          </p>
-        </div>
-
-        {screen !== "menu" && (
-          <button
-            type="button"
+    <ExplorerShell
+      eyebrow="Geography / World"
+      title="Continents Explorer"
+      subtitle="Learn the 7 continents — where they are, how they rank, and their famous landmarks."
+      footer="Continents Explorer · Geography practice"
+      action={
+        screen !== "menu" && (
+          <QuizButton
+            variant="outline"
+            className="min-h-11 w-auto px-3"
             onClick={() => setScreen("menu")}
-            className="border border-slate-700 px-4 py-2 rounded-lg hover:bg-slate-800 text-sm"
           >
             Menu
-          </button>
-        )}
-      </header>
-
+          </QuizButton>
+        )
+      }
+    >
       {screen === "menu" && (
         <Menu
           mode={mode}
@@ -646,17 +274,35 @@ export default function ContinentsExplorer() {
       {screen === "study" && <Study onPlay={startGame} />}
 
       {screen === "game" && (
-        <Game
+        <ChoiceQuizGame
           key={gameKey}
-          mode={mode}
+          gameId={GAME_ID}
+          buildQuestions={buildContinentQuestions}
+          params={{ mode, count: 10 }}
+          variant={mode}
+          variantLabel={modeLabel(mode)}
+          grades={GRADES}
+          visualTitle="World Map"
+          kindLabels={KIND_LABEL}
+          visualClassName={MAP_AREA}
+          renderVisual={({ highlightId, correctId, wrongId, showLabels, onPick }) => (
+            <WorldMap
+              highlightId={highlightId}
+              correctId={correctId}
+              wrongId={wrongId}
+              showLabels={showLabels}
+              onContinentClick={onPick}
+            />
+          )}
+          showWrongOnVisual={(q) => q.optionType !== "landmark"}
+          tapHint="Tap the correct continent on the map."
+          optionLayout="grid"
           onMenu={() => setScreen("menu")}
+          menuLabel="Change mode"
           onStudy={() => setScreen("study")}
+          studyLabel="Study continents"
         />
       )}
-
-      <footer className="max-w-7xl mx-auto mt-8 text-center text-xs text-slate-500">
-        CONTINENTS EXPLORER · GEOGRAPHY PRACTICE
-      </footer>
-    </main>
+    </ExplorerShell>
   );
 }

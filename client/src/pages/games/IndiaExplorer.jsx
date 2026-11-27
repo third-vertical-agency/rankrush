@@ -1,9 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, RotateCcw, SkipForward } from "lucide-react";
 
 import IndiaMap from "@/components/games/india-game/IndiaMap";
+import ExplorerShell from "@/components/quiz/ExplorerShell";
+import Panel, { VisualCanvas } from "@/components/quiz/Panel";
+import QuizButton from "@/components/quiz/QuizButton";
+import QuizHeader from "@/components/quiz/QuizHeader";
+import QuizResult from "@/components/quiz/QuizResult";
+import { percent } from "@/components/quiz/grade";
 import useIndiaQuiz from "@/hooks/useIndiaQuiz";
+import { recordRound } from "@/lib/history";
+import { cn } from "@/lib/utils";
 
 import indiaGeoJSON from "@/data/indian-states.json";
+
+const GAME_ID = "india-explorer";
 
 // GeoJSON files vary in which property holds the name — try the usual suspects.
 function getFeatureName(feature) {
@@ -28,8 +39,31 @@ function getFeatureName(feature) {
 // 650ms = quick enough to feel like a flow, slow enough to register the ✓.
 const AUTO_ADVANCE_MS = 650;
 
+// Map legend swatches — these match the colours drawn by StateFeature.
+const LEGEND = [
+  { label: "Not attempted", swatch: "bg-[#202A35]" },
+  { label: "Current question", swatch: "bg-[#123F55] border border-cyan-400" },
+  { label: "Completed", swatch: "bg-[#164E45]" },
+];
+
 function GameContent({ data }) {
-  const quiz = useIndiaQuiz(data.features);
+  const [outcome, setOutcome] = useState(null); // { isNewBest, previousBest } of the last round
+
+  const quiz = useIndiaQuiz(data.features, {
+    onFinish: ({ score, correct, total, durationSec }) =>
+      setOutcome(
+        recordRound({
+          gameId: GAME_ID,
+          variant: null,
+          variantLabel: null,
+          score,
+          correct,
+          total,
+          durationSec,
+          bestStreak: null,
+        }),
+      ),
+  });
 
   const {
     currentId,
@@ -114,7 +148,7 @@ function GameContent({ data }) {
   }, [currentId, feedback, finished]);
 
   // Keep a stable ref to nextQuestion so the auto-advance timer doesn't reset
-  // every render (in case the hook returns a fresh function each time).
+  // every render (the hook returns a fresh function each time).
   const nextQuestionRef = useRef(nextQuestion);
   useEffect(() => {
     nextQuestionRef.current = nextQuestion;
@@ -140,7 +174,21 @@ function GameContent({ data }) {
   const isCorrect = feedback?.type === "correct";
 
   return (
-    <main className="min-h-screen bg-[#101419] text-white p-4 md:p-8">
+    <ExplorerShell
+      eyebrow="Geography / India"
+      title="India Explorer"
+      subtitle="Learn India's states and Union Territories."
+      footer="India Explorer · Geography practice"
+      action={
+        <QuizButton
+          variant="outline"
+          className="min-h-11 w-auto px-3"
+          onClick={restartGame}
+        >
+          <RotateCcw className="size-4" /> Restart
+        </QuizButton>
+      }
+    >
       {/* Local keyframes for smooth transitions */}
       <style>{`
         @keyframes fadeInUp {
@@ -153,307 +201,208 @@ function GameContent({ data }) {
         }
       `}</style>
 
-      {/* HEADER */}
-      <header className="max-w-7xl mx-auto flex justify-between items-center mb-4 md:mb-6">
-        <div>
-          <p className="text-cyan-400 text-xs tracking-[0.25em] font-bold">
-            GEOGRAPHY / INDIA
-          </p>
+      {/* MAP */}
+      <Panel title="Interactive India Map" tag="Random challenge">
+        <VisualCanvas className="h-[420px]">
+          <IndiaMap
+            data={data}
+            selectedId={finished ? null : currentId}
+            completedIds={completedIds}
+          />
+        </VisualCanvas>
 
-          <h1 className="text-2xl md:text-3xl font-bold mt-1">
-            India Explorer
-          </h1>
-
-          <p className="text-slate-400 text-sm mt-1 hidden sm:block">
-            Learn India's states and Union Territories.
-          </p>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 border-t px-4 py-3 text-xs text-muted-foreground">
+          {LEGEND.map((item) => (
+            <span key={item.label} className="flex items-center gap-2">
+              <span className={cn("size-3 rounded-sm", item.swatch)} />
+              {item.label}
+            </span>
+          ))}
         </div>
+      </Panel>
 
-        <button
-          onClick={restartGame}
-          className="border border-slate-700 px-4 py-2 rounded-lg hover:bg-slate-800 text-sm"
-        >
-          Restart
-        </button>
-      </header>
-
-      <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4 lg:gap-6 items-start">
-        {/* MAP SECTION — unchanged */}
-        <section className="bg-[#171D25] border border-slate-800 rounded-2xl overflow-hidden">
-          <div className="px-5 py-4 flex justify-between items-center border-b border-slate-800">
-            <h2 className="font-semibold">Interactive India Map</h2>
-            <span className="text-xs text-cyan-400">RANDOM CHALLENGE</span>
-          </div>
-
-          <div className="h-[420px] lg:h-[calc(100vh-17rem)] lg:min-h-[480px] p-2">
-            <IndiaMap
-              data={data}
-              selectedId={finished ? null : currentId}
-              completedIds={completedIds}
+      {/* QUIZ PANEL — sticks above the bottom nav while the map scrolls */}
+      {finished ? (
+        <Panel>
+          <QuizResult
+            bare
+            emoji="🏆"
+            title="Challenge Complete!"
+            subtitle={`You identified ${completedIds.size} of ${total} locations.`}
+            isNewBest={Boolean(outcome?.isNewBest)}
+            stats={[
+              { label: "Points", value: score },
+              { label: "Identified", value: `${completedIds.size}/${total}` },
+              {
+                label: "Accuracy",
+                value: `${percent(completedIds.size, total)}%`,
+              },
+            ]}
+            bestValue={
+              outcome?.isNewBest ? score : (outcome?.previousBest ?? score)
+            }
+            onPlayAgain={restartGame}
+          />
+        </Panel>
+      ) : (
+        <Panel className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 p-4 shadow-[0_-8px_24px_rgba(0,0,0,0.18)] dark:shadow-[0_-8px_24px_rgba(0,0,0,0.5)]">
+          <div
+            key={currentId}
+            className="space-y-3"
+            style={{ animation: "questionFade 200ms ease-out" }}
+          >
+            <QuizHeader
+              index={currentIndex}
+              total={total}
+              score={score}
+              progress={progress}
+              meta={`· ${completedIds.size} done`}
             />
-          </div>
 
-          <div className="px-4 py-3 border-t border-slate-800 flex flex-wrap gap-5 text-xs text-slate-400">
-            <span className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm bg-[#202A35]" />
-              Not attempted
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm bg-[#123F55] border border-cyan-400" />
-              Current question
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="w-3 h-3 rounded-sm bg-[#164E45]" />
-              Completed
-            </span>
-          </div>
-        </section>
+            <h2 className="text-lg font-bold leading-snug">
+              Which state or Union Territory is highlighted?
+            </h2>
 
-        {/* QUIZ PANEL */}
-        <aside className="sticky bottom-0 lg:bottom-auto lg:top-4 z-20 bg-[#171D25] border border-slate-800 rounded-2xl p-4 lg:p-5 h-fit shadow-[0_-8px_24px_rgba(0,0,0,0.4)] lg:shadow-none">
-          {finished ? (
-            <div className="text-center py-6">
-              <div className="text-4xl mb-4">🏆</div>
-              <h2 className="text-2xl font-bold">Challenge Complete!</h2>
-              <p className="text-slate-400 text-sm mt-2">
-                You have finished the challenge.
-              </p>
-              <p className="text-cyan-400 text-2xl font-bold mt-5">
-                {score} Points
-              </p>
-              <button
-                onClick={restartGame}
-                className="w-full bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold rounded-lg p-3 mt-6"
-              >
-                Play Again
-              </button>
-            </div>
-          ) : (
-            <div
-              key={currentId}
-              style={{ animation: "questionFade 200ms ease-out" }}
-            >
-              {/* QUESTION HEADER — skip button now lives here */}
-              <div className="flex justify-between items-center">
-                <p className="text-xs text-slate-400 tracking-wider">
-                  QUESTION {currentIndex + 1} OF {total}
-                </p>
+            <form onSubmit={handleSubmit} className="space-y-3">
+              {/* LABEL + SUGGESTIONS TOGGLE */}
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="india-answer"
+                  className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+                >
+                  Your answer
+                </label>
 
                 <button
                   type="button"
-                  onClick={skipQuestion}
-                  disabled={isCorrect}
-                  className="text-xs border border-slate-700 text-slate-300 px-2.5 py-1 rounded-md hover:bg-slate-800 hover:border-slate-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  onClick={toggleSuggestions}
+                  aria-pressed={suggestionsEnabled}
+                  className="-mr-2 flex min-h-11 items-center gap-2 rounded-lg px-2 text-xs text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  Skip →
+                  <span
+                    className={cn(
+                      "relative inline-block h-4 w-8 rounded-full transition-colors",
+                      suggestionsEnabled ? "bg-cyan-500" : "bg-muted-foreground/40",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "absolute top-0.5 left-0.5 size-3 rounded-full bg-white shadow transition-transform",
+                        suggestionsEnabled ? "translate-x-4" : "translate-x-0",
+                      )}
+                    />
+                  </span>
+                  Suggestions {suggestionsEnabled ? "ON" : "OFF"}
                 </button>
               </div>
 
-              <h2 className="text-lg lg:text-xl font-bold mt-2 leading-snug">
-                Which state or Union Territory is highlighted?
-              </h2>
-
-              <p className="text-sm text-slate-400 mt-1 hidden lg:block">
-                Observe the cyan boundary on the map and identify it.
-              </p>
-
-              <form onSubmit={handleSubmit} className="mt-4">
-                {/* LABEL + SUGGESTIONS TOGGLE */}
-                <div className="flex items-center justify-between mb-2">
-                  <label className="text-xs text-slate-400">
-                    ENTER YOUR ANSWER
-                  </label>
-
-                  <button
-                    type="button"
-                    onClick={toggleSuggestions}
-                    aria-pressed={suggestionsEnabled}
-                    className="flex items-center gap-2 text-xs text-slate-400 hover:text-slate-200 transition-colors"
-                  >
-                    <span
-                      className={`relative inline-block w-8 h-4 rounded-full transition-colors ${
-                        suggestionsEnabled ? "bg-cyan-500" : "bg-slate-600"
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform ${
-                          suggestionsEnabled ? "translate-x-4" : "translate-x-0"
-                        }`}
-                      />
-                    </span>
-                    Suggestions {suggestionsEnabled ? "ON" : "OFF"}
-                  </button>
-                </div>
-
-                {/* INPUT + SUGGESTIONS DROPDOWN */}
-                <div className="relative">
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={answer}
-                    onChange={(event) => {
-                      setAnswer(event.target.value);
+              {/* INPUT + SUGGESTIONS DROPDOWN */}
+              <div className="relative">
+                <input
+                  id="india-answer"
+                  ref={inputRef}
+                  type="text"
+                  value={answer}
+                  onChange={(event) => {
+                    setAnswer(event.target.value);
+                    setHighlightedIndex(-1);
+                    if (suggestionsEnabled) setShowSuggestions(true);
+                  }}
+                  onClick={() => {
+                    if (suggestionsEnabled) setShowSuggestions(true);
+                  }}
+                  onBlur={() => {
+                    setTimeout(() => {
+                      setShowSuggestions(false);
                       setHighlightedIndex(-1);
-                      if (suggestionsEnabled) setShowSuggestions(true);
-                    }}
-                    onClick={() => {
-                      if (suggestionsEnabled) setShowSuggestions(true);
-                    }}
-                    onBlur={() => {
-                      setTimeout(() => {
-                        setShowSuggestions(false);
-                        setHighlightedIndex(-1);
-                      }, 150);
-                    }}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Type location name..."
-                    disabled={isCorrect}
-                    autoComplete="off"
-                    className="w-full bg-[#101419] border border-slate-700 rounded-lg p-3 text-base outline-none focus:border-cyan-400 transition-colors"
-                  />
+                    }, 150);
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Type location name..."
+                  disabled={isCorrect}
+                  autoComplete="off"
+                  className="min-h-12 w-full rounded-xl border bg-background px-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-cyan-500 focus:ring-3 focus:ring-cyan-500/20 disabled:opacity-60"
+                />
 
-                  {suggestionsEnabled &&
-                    showSuggestions &&
-                    !isCorrect &&
-                    suggestions.length > 0 && (
-                      <ul
-                        role="listbox"
-                        className="absolute z-30 left-0 right-0 mt-1 max-h-56 overflow-y-auto bg-[#0B0F14] border border-slate-700 rounded-lg shadow-xl"
-                      >
-                        {suggestions.map((name, index) => (
-                          <li
-                            key={name}
-                            role="option"
-                            aria-selected={index === highlightedIndex}
+                {suggestionsEnabled &&
+                  showSuggestions &&
+                  !isCorrect &&
+                  suggestions.length > 0 && (
+                    <ul
+                      role="listbox"
+                      className="absolute right-0 bottom-full left-0 z-30 mb-1 max-h-56 overflow-y-auto rounded-xl border bg-popover text-popover-foreground shadow-xl"
+                    >
+                      {suggestions.map((name, index) => (
+                        <li
+                          key={name}
+                          role="option"
+                          aria-selected={index === highlightedIndex}
+                        >
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => selectSuggestion(name)}
+                            onMouseEnter={() => setHighlightedIndex(index)}
+                            className={cn(
+                              "min-h-11 w-full px-3 text-left text-sm transition-colors",
+                              index === highlightedIndex
+                                ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                                : "hover:bg-muted",
+                            )}
                           >
-                            <button
-                              type="button"
-                              onMouseDown={(e) => e.preventDefault()}
-                              onClick={() => selectSuggestion(name)}
-                              onMouseEnter={() => setHighlightedIndex(index)}
-                              className={`w-full text-left px-3 py-2 text-sm transition-colors ${
-                                index === highlightedIndex
-                                  ? "bg-cyan-500/20 text-cyan-300"
-                                  : "text-slate-200 hover:bg-slate-800"
-                              }`}
-                            >
-                              {name}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                </div>
-
-                {/* FEEDBACK — smooth fade-in */}
-                {feedback && (
-                  <div
-                    className={`mt-3 text-sm p-3 rounded-lg ${
-                      isCorrect
-                        ? "bg-emerald-500/10 text-emerald-400"
-                        : "bg-red-500/10 text-red-400"
-                    }`}
-                    style={{ animation: "fadeInUp 180ms ease-out" }}
-                  >
-                    {feedback.message}
-                  </div>
-                )}
-
-                {/* SINGLE PRIMARY ACTION — submit or advance */}
-                <div className="mt-3">
-                  {isCorrect ? (
-                    <button
-                      ref={nextRef}
-                      type="button"
-                      onClick={nextQuestion}
-                      className="w-full border border-cyan-500 text-cyan-400 rounded-lg p-3 hover:bg-cyan-500/10 focus:bg-cyan-500/10 outline-none"
-                    >
-                      Next Location →
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      disabled={!answer.trim()}
-                      className="w-full bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-bold rounded-lg p-3 transition-colors"
-                    >
-                      Check Answer
-                    </button>
+                            {name}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
                   )}
-                </div>
+              </div>
 
-                {isCorrect && (
-                  <p className="text-[11px] text-slate-500 text-center mt-2">
+              {/* FEEDBACK — smooth fade-in */}
+              {feedback && (
+                <div
+                  role="status"
+                  className={cn(
+                    "rounded-xl p-3 text-sm font-medium",
+                    isCorrect
+                      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                      : "bg-red-500/10 text-red-700 dark:text-red-400",
+                  )}
+                  style={{ animation: "fadeInUp 180ms ease-out" }}
+                >
+                  {feedback.message}
+                </div>
+              )}
+
+              {/* PRIMARY ACTION — submit or advance; skip alongside */}
+              {isCorrect ? (
+                <>
+                  <QuizButton ref={nextRef} variant="soft" onClick={nextQuestion}>
+                    Next location <ArrowRight className="size-4" />
+                  </QuizButton>
+                  <p className="text-center text-[11px] text-muted-foreground">
                     Auto-advancing…
                   </p>
-                )}
-              </form>
-
-              <div className="border-t border-slate-800 my-4" />
-            </div>
-          )}
-
-          {/* STATS — unchanged */}
-          <div className="lg:hidden flex items-center justify-between text-xs text-slate-400">
-            <span>
-              Score <b className="text-white">{score}</b>
-            </span>
-            <span>
-              Done{" "}
-              <b className="text-white">
-                {completedIds.size}/{total}
-              </b>
-            </span>
-            <span>{Math.round(progress)}%</span>
+                </>
+              ) : (
+                <div className="flex gap-2">
+                  <QuizButton type="submit" disabled={!answer.trim()}>
+                    Check answer
+                  </QuizButton>
+                  <QuizButton
+                    variant="outline"
+                    className="w-auto px-4"
+                    onClick={skipQuestion}
+                  >
+                    Skip <SkipForward className="size-4" />
+                  </QuizButton>
+                </div>
+              )}
+            </form>
           </div>
-
-          <div className="hidden lg:block">
-            <div className="flex justify-between items-center">
-              <span className="text-sm text-slate-400">YOUR CHALLENGE</span>
-              <span className="text-xs text-cyan-400">
-                {finished ? "COMPLETED" : "IN PROGRESS"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              <div className="bg-[#202833] p-4 rounded-xl">
-                <p className="text-xs text-slate-400">SCORE</p>
-                <p className="text-2xl font-bold mt-1">{score}</p>
-              </div>
-              <div className="bg-[#202833] p-4 rounded-xl">
-                <p className="text-xs text-slate-400">COMPLETED</p>
-                <p className="text-2xl font-bold mt-1">
-                  {completedIds.size}/{total}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-5">
-              <div className="flex justify-between text-xs mb-2">
-                <span className="text-slate-400">Overall progress</span>
-                <span>{Math.round(progress)}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-slate-700 overflow-hidden">
-                <div
-                  className="h-full bg-cyan-400 transition-all duration-300"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="lg:hidden h-1.5 rounded-full bg-slate-700 overflow-hidden mt-2">
-            <div
-              className="h-full bg-cyan-400 transition-all duration-300"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </aside>
-      </div>
-
-      <footer className="max-w-7xl mx-auto mt-8 text-center text-xs text-slate-500">
-        INDIA EXPLORER · GEOGRAPHY PRACTICE
-      </footer>
-    </main>
+        </Panel>
+      )}
+    </ExplorerShell>
   );
 }
 
@@ -462,7 +411,7 @@ export default function IndiaExplorer() {
 
   if (!data?.features || data.features.length !== 36) {
     return (
-      <div className="min-h-screen bg-[#101419] text-red-400 flex flex-col items-center justify-center p-6">
+      <div className="flex min-h-[60dvh] flex-col items-center justify-center p-6 text-center text-destructive">
         <h2 className="text-xl font-bold">Map data loading failed</h2>
         <p className="mt-2 text-sm">
           Expected 36 locations, received {data?.features?.length ?? 0}.

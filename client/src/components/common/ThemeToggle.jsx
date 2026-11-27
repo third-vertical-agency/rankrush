@@ -1,5 +1,4 @@
-import { Moon, Sun, Smartphone } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Check, Moon, Sun, Smartphone } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,46 +8,44 @@ import {
 
 import { useTheme } from "@/contexts/ThemeProvider";
 
+const OPTIONS = [
+  { id: "light", label: "Light", icon: Sun },
+  { id: "dark", label: "Dark", icon: Moon },
+  { id: "system", label: "System", icon: Smartphone },
+];
+
 export default function ThemeToggle() {
-  const { setTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="relative h-10 w-10 rounded-full border border-purple-500/30 bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 hover:text-purple-600 dark:text-purple-400 dark:hover:text-purple-400"
-        >
-          <Sun
-            className="h-5 w-5 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90"
-            strokeWidth={2.25}
-          />
+      {/* Base UI's Trigger renders the <button> itself (it has no asChild). */}
+      <DropdownMenuTrigger className="relative inline-flex size-11 items-center justify-center rounded-full border bg-card text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+        <Sun
+          aria-hidden="true"
+          className="size-5 scale-100 rotate-0 transition-transform dark:scale-0 dark:-rotate-90"
+          strokeWidth={2.25}
+        />
 
-          <Moon
-            className="absolute h-5 w-5 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"
-            strokeWidth={2.25}
-          />
+        <Moon
+          aria-hidden="true"
+          className="absolute size-5 scale-0 rotate-90 transition-transform dark:scale-100 dark:rotate-0"
+          strokeWidth={2.25}
+        />
 
-          <span className="sr-only">Toggle theme</span>
-        </Button>
+        <span className="sr-only">Change theme</span>
       </DropdownMenuTrigger>
 
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme("light")}>
-          <Sun className="mr-2 h-4 w-4" />
-          Light
-        </DropdownMenuItem>
-
-        <DropdownMenuItem onClick={() => setTheme("dark")}>
-          <Moon className="mr-2 h-4 w-4" />
-          Dark
-        </DropdownMenuItem>
-
-        <DropdownMenuItem onClick={() => setTheme("system")}>
-          <Smartphone className="mr-2 h-4 w-4" />
-          System
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="min-w-36">
+        {OPTIONS.map(({ id, label, icon: Icon }) => (
+          <DropdownMenuItem key={id} onClick={() => setTheme(id)}>
+            <Icon className="mr-2 size-4" />
+            <span className="flex-1">{label}</span>
+            {theme === id && (
+              <Check aria-label="Selected" className="ml-2 size-4" />
+            )}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -1,18 +1,32 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { buildContinentQuestions } from "@/lib/continentQuestions";
-
-export default function useContinentsQuiz({ mode, count = 10 }) {
+// Shared state for multiple-choice quizzes. `buildQuestions(params)` must return
+// an array of questions, each with an `answerId`. Pass a stable (module-level)
+// builder; `params` is compared by value, so an inline object literal is fine.
+//
+// `options.onFinish(summary)` runs once, from the `next()` call that ends the
+// round, with { score, correctCount, total, bestStreak, durationSec }.
+export default function useChoiceQuiz(buildQuestions, params, options = {}) {
   const [round, setRound] = useState(0);
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState([]); // one entry per answered question
   const [finished, setFinished] = useState(false);
+  const [startedAt, setStartedAt] = useState(() => Date.now());
+
+  // Always call the latest onFinish without making `next` change every render.
+  const onFinishRef = useRef(options.onFinish);
+  useEffect(() => {
+    onFinishRef.current = options.onFinish;
+  });
+
+  const paramsKey = JSON.stringify(params);
 
   // `round` is a dependency on purpose: bumping it builds a fresh set of questions.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // `paramsKey` stands in for `params` so a new object with the same values doesn't rebuild.
   const questions = useMemo(
-    () => buildContinentQuestions({ mode, count }),
-    [mode, count, round],
+    () => buildQuestions(params),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [buildQuestions, paramsKey, round],
   );
 
   const total = questions.length;
@@ -58,16 +72,36 @@ export default function useContinentsQuiz({ mode, count = 10 }) {
   );
 
   const next = useCallback(() => {
-    if (answers.length <= index) return;
-    if (index + 1 >= total) setFinished(true);
-    else setIndex(index + 1);
-  }, [answers.length, index, total]);
+    if (finished || answers.length <= index) return;
+    if (index + 1 < total) {
+      setIndex(index + 1);
+      return;
+    }
+    setFinished(true);
+    onFinishRef.current?.({
+      score,
+      correctCount,
+      total,
+      bestStreak,
+      durationSec: Math.max(0, Math.round((Date.now() - startedAt) / 1000)),
+    });
+  }, [
+    finished,
+    answers.length,
+    index,
+    total,
+    score,
+    correctCount,
+    bestStreak,
+    startedAt,
+  ]);
 
   const restart = useCallback(() => {
     setRound((r) => r + 1);
     setIndex(0);
     setAnswers([]);
     setFinished(false);
+    setStartedAt(Date.now());
   }, []);
 
   return {

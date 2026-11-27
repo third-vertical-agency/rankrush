@@ -17,5 +17,12 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // shadcn/ui and context files export a helper next to their component.
+      "react-refresh/only-export-components": [
+        "error",
+        { allowExportNames: ["buttonVariants", "useTheme"] },
+      ],
+    },
   },
 ])

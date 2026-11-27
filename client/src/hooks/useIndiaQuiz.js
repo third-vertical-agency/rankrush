@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function shuffle(array) {
   const result = [...array];
@@ -15,7 +15,7 @@ function shuffle(array) {
 function normalize(value = "") {
   return value
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/&/g, "and")
     .replace(/[^a-z0-9]/g, "");
@@ -36,8 +36,11 @@ function isCorrectAnswer(input, feature) {
   return accepted.some((name) => normalize(name) === submitted);
 }
 
-export default function useIndiaQuiz(features) {
-  const [questions, setQuestions] = useState([]);
+// `options.onFinish(summary)` runs once when the last question is passed, with
+// { score, correct, total, durationSec }. The question list is shuffled once on
+// mount; remount (change the component key) to play a different feature set.
+export default function useIndiaQuiz(features, options = {}) {
+  const [questions, setQuestions] = useState(() => shuffle(features ?? []));
   const [currentIndex, setCurrentIndex] = useState(0);
 
   const [answer, setAnswer] = useState("");
@@ -46,12 +49,14 @@ export default function useIndiaQuiz(features) {
   const [completedIds, setCompletedIds] = useState(() => new Set());
 
   const [feedback, setFeedback] = useState(null);
+  const [startedAt, setStartedAt] = useState(() => Date.now());
 
+  // Guards against reporting the same round twice (e.g. auto-advance + click).
+  const reportedRef = useRef(false);
+  const onFinishRef = useRef(options.onFinish);
   useEffect(() => {
-    if (features?.length) {
-      setQuestions(shuffle(features));
-    }
-  }, [features]);
+    onFinishRef.current = options.onFinish;
+  });
 
   const currentFeature = questions[currentIndex];
 
@@ -64,6 +69,18 @@ export default function useIndiaQuiz(features) {
   const finished = questions.length > 0 && currentIndex >= questions.length;
 
   const nextQuestion = () => {
+    if (finished) return;
+
+    if (currentIndex + 1 >= questions.length && !reportedRef.current) {
+      reportedRef.current = true;
+      onFinishRef.current?.({
+        score,
+        correct: completedIds.size,
+        total: questions.length,
+        durationSec: Math.max(0, Math.round((Date.now() - startedAt) / 1000)),
+      });
+    }
+
     setCurrentIndex((index) => index + 1);
     setAnswer("");
     setFeedback(null);
@@ -101,12 +118,14 @@ export default function useIndiaQuiz(features) {
   };
 
   const restartGame = () => {
-    setQuestions(shuffle(features));
+    setQuestions(shuffle(features ?? []));
     setCurrentIndex(0);
     setScore(0);
     setCompletedIds(new Set());
     setAnswer("");
     setFeedback(null);
+    setStartedAt(Date.now());
+    reportedRef.current = false;
   };
 
   const progress = questions.length
