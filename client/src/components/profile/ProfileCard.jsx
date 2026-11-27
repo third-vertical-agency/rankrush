@@ -1,13 +1,125 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Pencil, X } from "lucide-react";
+import { Check, ImagePlus, Loader2, Pencil, Trash2, X } from "lucide-react";
 
-import EmojiAvatar from "@/components/common/EmojiAvatar";
+import Avatar from "@/components/common/Avatar";
 import { formatNumber } from "@/components/common/gameStats";
 import AvatarPicker from "@/components/profile/AvatarPicker";
 import { getLevel } from "@/components/profile/levels";
 import StatTile from "@/components/quiz/StatTile";
-import { NAME_MAX_LENGTH as NAME_LIMIT, updateProfile } from "@/lib/profile";
+import { AvatarImageError, fileToAvatarDataUrl } from "@/lib/avatarImage";
+import {
+  NAME_MAX_LENGTH as NAME_LIMIT,
+  setAvatarImage,
+  updateProfile,
+} from "@/lib/profile";
 import { cn } from "@/lib/utils";
+
+// "Upload photo" / "Remove photo" controls shown above the emoji grid.
+// `busy` lives in ProfileCard so it can lock the emoji grid while a photo is
+// being processed.
+function PhotoControls({ hasImage, busy, onBusyChange, onDone }) {
+  const inputRef = useRef(null);
+  const uploadRef = useRef(null);
+  const aliveRef = useRef(true);
+  const [error, setError] = useState(null);
+
+  // If the picker closes mid-upload, drop the result instead of saving it later.
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  const handleFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // allow picking the same file again later
+    if (!file || busy) return;
+
+    onBusyChange(true);
+    setError(null);
+    try {
+      const dataUrl = await fileToAvatarDataUrl(file);
+      if (!aliveRef.current) return;
+      if (setAvatarImage(dataUrl)) {
+        onDone();
+      } else {
+        setError("Couldn't save the photo — your browser storage may be full.");
+      }
+    } catch (err) {
+      if (!aliveRef.current) return;
+      setError(
+        err instanceof AvatarImageError
+          ? err.message
+          : "Something went wrong with that image.",
+      );
+    } finally {
+      onBusyChange(false);
+    }
+  };
+
+  const buttonClass =
+    "flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-disabled:cursor-wait aria-disabled:opacity-60";
+
+  return (
+    <div className="mb-3">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={handleFile}
+      />
+      <div className="flex gap-2">
+        {/* aria-disabled (not disabled) so keyboard focus stays here while busy */}
+        <button
+          ref={uploadRef}
+          type="button"
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) inputRef.current?.click();
+          }}
+          className={buttonClass}
+        >
+          {busy ? (
+            <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+          ) : (
+            <ImagePlus aria-hidden="true" className="size-4" />
+          )}
+          {hasImage ? "Change photo" : "Upload photo"}
+        </button>
+        {hasImage && (
+          <button
+            type="button"
+            aria-disabled={busy || undefined}
+            onClick={() => {
+              if (busy) return;
+              setAvatarImage(null);
+              setError(null);
+              // This button disappears once the photo is gone; keep focus nearby.
+              uploadRef.current?.focus();
+            }}
+            className={cn(buttonClass, "text-red-700 dark:text-red-400")}
+          >
+            <Trash2 aria-hidden="true" className="size-4" />
+            Remove photo
+          </button>
+        )}
+      </div>
+      <p role="status" aria-live="polite" className="mt-2 text-xs text-muted-foreground">
+        {busy
+          ? "Processing photo…"
+          : error
+            ? <span className="text-red-700 dark:text-red-400">{error}</span>
+            : hasImage
+              ? "Your photo is shown instead of the emoji. Pick an emoji below to switch back."
+              : "Or pick an emoji. Photos stay on this device."}
+      </p>
+    </div>
+  );
+}
 
 function NameField({ name }) {
   const [draft, setDraft] = useState(null); // null while not editing
@@ -111,7 +223,15 @@ function NameField({ name }) {
 // Avatar, name, member-since date, level progress and a few headline numbers.
 export default function ProfileCard({ profile, summary, memberSince }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const triggerRef = useRef(null);
   const level = getLevel(summary.totalPoints);
+
+  // Close the picker and return focus to the avatar button (its label names the new avatar).
+  const closePicker = () => {
+    setPickerOpen(false);
+    requestAnimationFrame(() => triggerRef.current?.focus());
+  };
 
   const since = memberSince
     ? new Date(memberSince).toLocaleDateString(undefined, {
@@ -127,17 +247,26 @@ export default function ProfileCard({ profile, summary, memberSince }) {
     >
       <div className="flex items-center gap-4">
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setPickerOpen((open) => !open)}
           aria-expanded={pickerOpen}
           aria-controls="avatar-picker"
-          aria-label={`Change avatar (current ${profile.avatar})`}
+          aria-label={
+            profile.avatarImage
+              ? "Change avatar (current: photo)"
+              : `Change avatar (current ${profile.avatar})`
+          }
           className={cn(
             "relative shrink-0 rounded-full transition-shadow outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             pickerOpen && "ring-2 ring-cyan-500 ring-offset-2 ring-offset-card",
           )}
         >
-          <EmojiAvatar avatar={profile.avatar} size="lg" />
+          <Avatar
+            avatar={profile.avatar}
+            image={profile.avatarImage}
+            size="lg"
+          />
           <span className="absolute -right-1 -bottom-1 flex size-6 items-center justify-center rounded-full border bg-background text-muted-foreground">
             <Pencil aria-hidden="true" className="size-3" />
           </span>
@@ -152,15 +281,28 @@ export default function ProfileCard({ profile, summary, memberSince }) {
       </div>
 
       {pickerOpen && (
-        <div className="mt-4">
-          <AvatarPicker
-            id="avatar-picker"
-            value={profile.avatar}
-            onPick={(emoji) => {
-              updateProfile({ avatar: emoji });
-              setPickerOpen(false);
-            }}
+        <div id="avatar-picker" className="mt-4">
+          <PhotoControls
+            hasImage={Boolean(profile.avatarImage)}
+            busy={photoBusy}
+            onBusyChange={setPhotoBusy}
+            onDone={closePicker}
           />
+          {/* Locked while a photo is processing so a late upload can't override an emoji pick. */}
+          <div
+            inert={photoBusy}
+            className={cn(photoBusy && "opacity-50 transition-opacity")}
+          >
+            <AvatarPicker
+              value={profile.avatarImage ? null : profile.avatar}
+              onPick={(emoji) => {
+                if (photoBusy) return;
+                // Choosing an emoji switches back from the photo.
+                updateProfile({ avatar: emoji, avatarImage: null });
+                closePicker();
+              }}
+            />
+          </div>
         </div>
       )}
 

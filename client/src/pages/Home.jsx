@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Flame, Play, Target, Trophy } from "lucide-react";
 
 import DailyGoalCard from "@/components/common/DailyGoalCard";
-import EmojiAvatar from "@/components/common/EmojiAvatar";
+import Avatar from "@/components/common/Avatar";
 import GameCard from "@/components/common/GameCard";
 import GameIcon from "@/components/common/GameIcon";
 import PageHeader from "@/components/common/PageHeader";
@@ -126,7 +126,7 @@ export default function Home() {
             aria-label="Open profile"
             className="block rounded-full outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:hover:scale-100"
           >
-            <EmojiAvatar avatar={profile.avatar} size="lg" />
+            <Avatar avatar={profile.avatar} image={profile.avatarImage} size="lg" />
           </Link>
         }
       />
