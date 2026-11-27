@@ -7,7 +7,7 @@ import StatTile from "@/components/quiz/StatTile";
 
 // End-of-round summary.
 // stats:   [{ label, value }] shown as tiles (up to 3 per row)
-// missed:  [{ key, prompt, answerLabel, explanation? }] review list (optional)
+// missed:  [{ key, prompt, answerLabel, explanation?, tag? }] review list (optional)
 // actions: [{ label, onClick, icon? }] secondary buttons under "Play again"
 export default function QuizResult({
   emoji,
@@ -65,6 +65,11 @@ export default function QuizResult({
           <ul className="space-y-2">
             {missed.map((m) => (
               <li key={m.key} className="rounded-xl border bg-background p-3">
+                {m.tag && (
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                    {m.tag}
+                  </p>
+                )}
                 <p className="text-sm font-semibold">{m.prompt}</p>
                 <p className="mt-1 text-sm font-medium text-emerald-700 dark:text-emerald-400">
                   Answer: {m.answerLabel}

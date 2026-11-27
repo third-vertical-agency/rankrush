@@ -63,9 +63,10 @@ export function recommendGames(stats, { exclude = [], limit = 4 } = {}) {
     .map((x) => x.game);
 }
 
-/** "MATHS" -> "Maths". */
+/** "MATHS" -> "Maths"; short acronyms stay as they are ("GK"). */
 export function formatCategory(category) {
   if (!category) return "";
+  if (String(category).length <= 2) return String(category);
   const s = String(category).toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

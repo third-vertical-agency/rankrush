@@ -1,0 +1,161 @@
+import {
+  ART_FORMS,
+  AWARDS,
+  CITY_RIVERS,
+  DAMS,
+  FESTIVALS,
+  FIRSTS,
+  HQS,
+  MCQS,
+  MUSICIANS,
+  PARKS,
+  TERMS,
+  TOPIC_IDS,
+  TROPHIES,
+} from "@/data/staticGk";
+import { createTopicQuiz, factGenerator, mcqGenerator } from "@/lib/topicQuiz";
+
+export const parkName = (p) =>
+  p.name.includes("National Park") ? p.name : `${p.name} National Park`;
+
+const RIVER_POOL = [...DAMS, ...CITY_RIVERS];
+const SPORT_POOL = [...TROPHIES, ...TERMS];
+
+export const staticGkQuiz = createTopicQuiz({
+  topicIds: TOPIC_IDS,
+  modeKinds: {
+    mixed: ["mcq", "place", "river", "person", "sport", "org"],
+    exam: ["mcq"],
+    places: ["place"],
+    rivers: ["river"],
+    people: ["person"],
+    sports: ["sport"],
+    world: ["org"],
+  },
+  generators: {
+    mcq: [mcqGenerator(MCQS)],
+    place: [
+      factGenerator({
+        kind: "place",
+        keyPrefix: "park-state",
+        rows: PARKS,
+        field: "state",
+        id: (p) => p.name,
+        prompt: (p) => `${parkName(p)} is in which state / UT?`,
+        explanation: (p) => `${parkName(p)}: ${p.state}.${p.known ? ` Known for ${p.known}.` : ""}`,
+      }),
+      factGenerator({
+        kind: "place",
+        keyPrefix: "park-known",
+        rows: PARKS,
+        field: "name",
+        when: (p) => p.known,
+        id: (p) => p.name,
+        prompt: (p) => `Which national park is famous for ${p.known}?`,
+        explanation: (p) => `${parkName(p)} (${p.state}) is famous for ${p.known}.`,
+      }),
+      factGenerator({
+        kind: "place",
+        keyPrefix: "art",
+        rows: ART_FORMS,
+        field: "state",
+        id: (a) => a.name,
+        prompt: (a) => `${a.name} is a ${a.kind} of —`,
+        explanation: (a) => `${a.name} is a ${a.kind} of ${a.state}.`,
+      }),
+      factGenerator({
+        kind: "place",
+        keyPrefix: "festival",
+        rows: FESTIVALS,
+        field: "state",
+        id: (f) => f.name,
+        prompt: (f) => `${f.name} is mainly celebrated in —`,
+        explanation: (f) => `${f.name} — ${f.state}.`,
+      }),
+    ],
+    river: [
+      factGenerator({
+        kind: "river",
+        keyPrefix: "dam",
+        rows: DAMS,
+        field: "river",
+        pool: () => RIVER_POOL,
+        id: (d) => d.name,
+        prompt: (d) => `The ${d.name} is on which river?`,
+        explanation: (d) => `${d.name} — ${d.river}.`,
+      }),
+      factGenerator({
+        kind: "river",
+        keyPrefix: "city",
+        rows: CITY_RIVERS,
+        field: "river",
+        pool: () => RIVER_POOL,
+        id: (c) => c.city,
+        prompt: (c) => `${c.city} stands on the banks of which river?`,
+        explanation: (c) => `${c.city} is on the ${c.river}.`,
+      }),
+    ],
+    person: [
+      factGenerator({
+        kind: "person",
+        keyPrefix: "first",
+        rows: FIRSTS,
+        field: "person",
+        id: (f) => f.title,
+        prompt: (f) => `Who was ${f.title}?`,
+        explanation: (f) => `${f.person} — ${f.title}.`,
+      }),
+      factGenerator({
+        kind: "person",
+        keyPrefix: "musician",
+        rows: MUSICIANS,
+        field: "instrument",
+        id: (m) => m.name,
+        prompt: (m) => `${m.name} is famous for playing the —`,
+        explanation: (m) => `${m.name}: ${m.instrument}.`,
+      }),
+    ],
+    sport: [
+      factGenerator({
+        kind: "sport",
+        keyPrefix: "trophy",
+        rows: TROPHIES,
+        field: "sport",
+        pool: () => SPORT_POOL,
+        id: (t) => t.name,
+        prompt: (t) => `The ${t.name} is associated with which sport?`,
+        explanation: (t) => `${t.name} — ${t.sport}.`,
+      }),
+      factGenerator({
+        kind: "sport",
+        keyPrefix: "term",
+        rows: TERMS,
+        field: "sport",
+        pool: () => SPORT_POOL,
+        id: (t) => t.term,
+        prompt: (t) => `The term '${t.term}' is associated with —`,
+        explanation: (t) => `'${t.term}' is a ${t.sport.toLowerCase()} term.`,
+      }),
+    ],
+    org: [
+      factGenerator({
+        kind: "org",
+        keyPrefix: "hq",
+        rows: HQS,
+        field: "city",
+        id: (h) => h.org,
+        prompt: (h) => `${h.org} is headquartered in —`,
+        explanation: (h) => `${h.org}: ${h.city}.`,
+      }),
+      factGenerator({
+        kind: "org",
+        keyPrefix: "award",
+        rows: AWARDS,
+        field: "field",
+        id: (a) => a.name,
+        prompt: (a) => `The ${a.name} is given for —`,
+        explanation: (a) => `${a.name}: ${a.field}.`,
+      }),
+    ],
+  },
+});

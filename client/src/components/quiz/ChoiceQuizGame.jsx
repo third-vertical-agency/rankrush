@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, SlidersHorizontal } from "lucide-react";
+import { BookOpen, SkipForward, SlidersHorizontal, Timer } from "lucide-react";
 
 import AnswerFeedback from "@/components/quiz/AnswerFeedback";
 import AnswerOptions from "@/components/quiz/AnswerOptions";
 import Panel, { VisualCanvas } from "@/components/quiz/Panel";
 import QuizHeader from "@/components/quiz/QuizHeader";
+import QuizButton from "@/components/quiz/QuizButton";
 import QuizResult from "@/components/quiz/QuizResult";
 import { gradeFor, percent } from "@/components/quiz/grade";
 import useChoiceQuiz from "@/hooks/useChoiceQuiz";
 import { recordRound } from "@/lib/history";
+import { cn } from "@/lib/utils";
 
 // JS smooth scrolling ignores the CSS reduced-motion override, so check it here.
 function scrollBehavior() {
@@ -19,6 +21,42 @@ function scrollBehavior() {
   } catch {
     return "auto";
   }
+}
+
+const formatClock = (sec) =>
+  `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
+const formatScore = (n) => (Number.isInteger(n) ? n : n.toFixed(1));
+
+// Countdown for exam mode. Calls onExpire once when it reaches zero.
+function ExamTimer({ deadline, onExpire }) {
+  const [now, setNow] = useState(() => Date.now());
+  const remaining = Math.max(0, Math.ceil((deadline - now) / 1000));
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (remaining === 0) onExpire();
+  }, [remaining, onExpire]);
+
+  return (
+    <span
+      role="timer"
+      aria-label={`Time left ${formatClock(remaining)}`}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
+        remaining <= 60
+          ? "bg-rose-500/15 text-rose-700 dark:text-rose-400"
+          : "bg-muted text-foreground",
+      )}
+    >
+      <Timer className="size-3.5" />
+      {formatClock(remaining)}
+    </span>
+  );
 }
 
 /**
@@ -37,6 +75,10 @@ function scrollBehavior() {
  * - tapHint                               hint for "tap" questions
  * - optionLayout                          "list" | "grid"
  * - onMenu / menuLabel, onStudy / studyLabel   result-screen buttons
+ * - onPlayAgain, playAgainLabel           replaces the default "replay with new questions"
+ * - onAnswer(question, correct, pickedId) called for every answer (e.g. to save mistakes)
+ * - exam: { timeLimitSec, scoring }       mock-test mode: countdown, no feedback
+ *                                         until the end, auto-advance, Skip button
  */
 export default function ChoiceQuizGame({
   buildQuestions,
@@ -56,10 +98,17 @@ export default function ChoiceQuizGame({
   menuLabel = "Change mode",
   onStudy,
   studyLabel = "Study",
+  onPlayAgain,
+  playAgainLabel,
+  onAnswer,
+  exam = null,
 }) {
   const [outcome, setOutcome] = useState(null); // { isNewBest, previousBest } of the last round
 
   const quiz = useChoiceQuiz(buildQuestions, params, {
+    onAnswer,
+    scoring: exam?.scoring,
+    autoAdvance: Boolean(exam),
     onFinish: (summary) =>
       setOutcome(
         recordRound({
@@ -85,6 +134,7 @@ export default function ChoiceQuizGame({
     finished,
     select,
     next,
+    finish,
   } = quiz;
 
   const feedbackRef = useRef(null);
@@ -99,7 +149,7 @@ export default function ChoiceQuizGame({
         event.target instanceof Element &&
         event.target.closest("button,[role=button]");
 
-      if (event.key === "Enter" && answered && !onControl) {
+      if (event.key === "Enter" && answered && !exam && !onControl) {
         event.preventDefault();
         next();
         return;
@@ -112,7 +162,7 @@ export default function ChoiceQuizGame({
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [finished, q, answered, next, select]);
+  }, [finished, q, answered, next, select, exam]);
 
   // Keep the feedback / Next button in view after answering; back to the top on a new question.
   useEffect(() => {
@@ -135,27 +185,43 @@ export default function ChoiceQuizGame({
     const pct = percent(quiz.correctCount, quiz.total);
     const grade = gradeFor(pct, grades);
     const best = outcome?.isNewBest ? score : (outcome?.previousBest ?? score);
+    const attempted = quiz.missed.filter((m) => m.answer?.pickedId).length + quiz.correctCount;
+    const wrong = attempted - quiz.correctCount;
 
     return (
       <QuizResult
         emoji={grade.emoji}
         title={grade.title}
-        subtitle={`${quiz.correctCount} of ${quiz.total} correct`}
+        subtitle={
+          exam
+            ? `${quiz.correctCount} correct · ${wrong} wrong · ${quiz.total - attempted} not answered`
+            : `${quiz.correctCount} of ${quiz.total} correct`
+        }
         isNewBest={Boolean(outcome?.isNewBest)}
-        stats={[
-          { label: "Score", value: score },
-          { label: "Accuracy", value: `${pct}%` },
-          { label: "Best streak", value: quiz.bestStreak },
-        ]}
-        bestLabel="Best score for this mode"
-        bestValue={best}
-        missed={quiz.missed.map(({ question }) => ({
+        stats={
+          exam
+            ? [
+                { label: "Marks", value: formatScore(score) },
+                { label: "Accuracy", value: `${percent(quiz.correctCount, attempted)}%` },
+                { label: "Attempted", value: `${attempted}/${quiz.total}` },
+              ]
+            : [
+                { label: "Score", value: score },
+                { label: "Accuracy", value: `${pct}%` },
+                { label: "Best streak", value: quiz.bestStreak },
+              ]
+        }
+        bestLabel={exam ? "Best marks for this test" : "Best score for this mode"}
+        bestValue={formatScore(best)}
+        missed={quiz.missed.map(({ question, answer }) => ({
           key: question.key,
           prompt: question.prompt,
           answerLabel: question.answerLabel,
           explanation: question.explanation,
+          tag: answer?.pickedId ? null : "Not answered",
         }))}
-        onPlayAgain={quiz.restart}
+        onPlayAgain={onPlayAgain ?? quiz.restart}
+        playAgainLabel={playAgainLabel}
         actions={[
           onStudy && { label: studyLabel, onClick: onStudy, icon: BookOpen },
           onMenu && {
@@ -196,9 +262,18 @@ export default function ChoiceQuizGame({
         <QuizHeader
           index={index}
           total={total}
-          score={score}
-          streak={streak}
+          score={exam ? null : score}
+          streak={exam ? 0 : streak}
           progress={quiz.progress}
+          meta={
+            exam && (
+              <ExamTimer
+                key={quiz.startedAt}
+                deadline={quiz.startedAt + exam.timeLimitSec * 1000}
+                onExpire={finish}
+              />
+            )
+          }
         />
 
         {/* Without a visual panel, show its title / question type here instead. */}
@@ -227,12 +302,27 @@ export default function ChoiceQuizGame({
           options={q.options}
           answerId={q.answerId}
           pickedId={current?.pickedId}
-          answered={answered}
+          answered={answered && !exam}
           onSelect={select}
           layout={optionLayout}
         />
 
-        {answered && (
+        {exam && (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
+              Answers are revealed at the end.
+            </p>
+            <QuizButton
+              variant="outline"
+              className="min-h-11 w-auto px-3"
+              onClick={() => select(null)}
+            >
+              <SkipForward className="size-4" /> Skip
+            </QuizButton>
+          </div>
+        )}
+
+        {answered && !exam && (
           <AnswerFeedback
             ref={feedbackRef}
             correct={current.correct}

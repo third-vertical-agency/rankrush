@@ -32,10 +32,12 @@ export default function QuizHeader({
               {streak}
             </span>
           )}
-          <span className="text-muted-foreground">
-            Score{" "}
-            <b className="text-sm text-foreground tabular-nums">{score}</b>
-          </span>
+          {score !== null && score !== undefined && (
+            <span className="text-muted-foreground">
+              Score{" "}
+              <b className="text-sm text-foreground tabular-nums">{score}</b>
+            </span>
+          )}
         </span>
       </div>
 
