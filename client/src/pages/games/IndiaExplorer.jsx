@@ -172,6 +172,12 @@ function GameContent({ data }) {
   }
 
   const isCorrect = feedback?.type === "correct";
+  const suggestionsOpen =
+    suggestionsEnabled && showSuggestions && !isCorrect && suggestions.length > 0;
+  const activeOptionId =
+    suggestionsOpen && highlightedIndex >= 0
+      ? `india-opt-${highlightedIndex}`
+      : undefined;
 
   return (
     <ExplorerShell
@@ -302,6 +308,11 @@ function GameContent({ data }) {
                   id="india-answer"
                   ref={inputRef}
                   type="text"
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={suggestionsOpen}
+                  aria-controls="india-suggestions"
+                  aria-activedescendant={activeOptionId}
                   value={answer}
                   onChange={(event) => {
                     setAnswer(event.target.value);
@@ -324,38 +335,36 @@ function GameContent({ data }) {
                   className="min-h-12 w-full rounded-xl border bg-background px-3 text-base outline-none transition-colors placeholder:text-muted-foreground focus:border-cyan-500 focus:ring-3 focus:ring-cyan-500/20 disabled:opacity-60"
                 />
 
-                {suggestionsEnabled &&
-                  showSuggestions &&
-                  !isCorrect &&
-                  suggestions.length > 0 && (
-                    <ul
-                      role="listbox"
-                      className="absolute right-0 bottom-full left-0 z-30 mb-1 max-h-56 overflow-y-auto rounded-xl border bg-popover text-popover-foreground shadow-xl"
-                    >
-                      {suggestions.map((name, index) => (
-                        <li
-                          key={name}
-                          role="option"
-                          aria-selected={index === highlightedIndex}
-                        >
-                          <button
-                            type="button"
-                            onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => selectSuggestion(name)}
-                            onMouseEnter={() => setHighlightedIndex(index)}
-                            className={cn(
-                              "min-h-11 w-full px-3 text-left text-sm transition-colors",
-                              index === highlightedIndex
-                                ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
-                                : "hover:bg-muted",
-                            )}
-                          >
-                            {name}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                {suggestionsOpen && (
+                  <ul
+                    id="india-suggestions"
+                    role="listbox"
+                    aria-label="Suggestions"
+                    className="absolute right-0 bottom-full left-0 z-30 mb-1 max-h-56 overflow-y-auto rounded-xl border bg-popover text-popover-foreground shadow-xl"
+                  >
+                    {/* Options stay out of the tab order: the input keeps focus
+                        and points at the highlighted one via aria-activedescendant. */}
+                    {suggestions.map((name, index) => (
+                      <li
+                        key={name}
+                        id={`india-opt-${index}`}
+                        role="option"
+                        aria-selected={index === highlightedIndex}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => selectSuggestion(name)}
+                        onMouseEnter={() => setHighlightedIndex(index)}
+                        className={cn(
+                          "flex min-h-11 cursor-pointer items-center px-3 text-left text-sm transition-colors",
+                          index === highlightedIndex
+                            ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                            : "hover:bg-muted",
+                        )}
+                      >
+                        {name}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               {/* FEEDBACK — smooth fade-in */}

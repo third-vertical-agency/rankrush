@@ -21,6 +21,21 @@ export default function DayChart({
 }) {
   const todayKey = dayKey(now);
 
+  // Columns are narrow on a phone (about 18px for 14 days), so pointer input
+  // picks the day from the x position across the whole plot: tapping anywhere
+  // near a column, or sliding a finger along the chart, selects it. The
+  // per-day buttons stay for keyboard and screen-reader users.
+  const pickFromPointer = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (!rect.width || days.length === 0) return;
+    const ratio = (event.clientX - rect.left) / rect.width;
+    const index = Math.min(
+      days.length - 1,
+      Math.max(0, Math.floor(ratio * days.length)),
+    );
+    if (index !== selected) onSelect(index);
+  };
+
   return (
     <div className="flex gap-2">
       <div
@@ -65,7 +80,16 @@ export default function DayChart({
 
           {overlay}
 
-          <div role="group" aria-label={label} className="relative flex h-full">
+          <div
+            role="group"
+            aria-label={label}
+            className="relative flex h-full touch-pan-y"
+            onPointerDown={pickFromPointer}
+            onPointerMove={(event) => {
+              if (event.pointerType === "mouse" || event.buttons)
+                pickFromPointer(event);
+            }}
+          >
             {days.map((day, i) => {
               const isSelected = i === selected;
               return (
@@ -75,7 +99,6 @@ export default function DayChart({
                   aria-label={ariaLabelFor(day)}
                   aria-pressed={isSelected}
                   onClick={() => onSelect(i)}
-                  onMouseEnter={() => onSelect(i)}
                   onFocus={() => onSelect(i)}
                   className={cn(
                     "relative h-full min-w-0 flex-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/60",

@@ -10,6 +10,17 @@ import { gradeFor, percent } from "@/components/quiz/grade";
 import useChoiceQuiz from "@/hooks/useChoiceQuiz";
 import { recordRound } from "@/lib/history";
 
+// JS smooth scrolling ignores the CSS reduced-motion override, so check it here.
+function scrollBehavior() {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+  } catch {
+    return "auto";
+  }
+}
+
 /**
  * One round of a multiple-choice explorer game (map / diagram on top, question
  * below, results at the end). Records the round in history when it finishes.
@@ -107,7 +118,7 @@ export default function ChoiceQuizGame({
     if (answered)
       feedbackRef.current?.scrollIntoView({
         block: "nearest",
-        behavior: "smooth",
+        behavior: scrollBehavior(),
       });
   }, [answered]);
 
@@ -116,7 +127,7 @@ export default function ChoiceQuizGame({
       firstRender.current = false;
       return;
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }, [index]);
 
   if (finished) {

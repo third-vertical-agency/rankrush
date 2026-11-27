@@ -21,6 +21,7 @@ import {
 } from "@/components/common/gameStats";
 import { getGamePath } from "@/data/games";
 import useHistory from "@/hooks/useHistory";
+import useNow from "@/hooks/useNow";
 import useProfile from "@/hooks/useProfile";
 import { getDailyActivity, getSummary } from "@/lib/history";
 
@@ -73,11 +74,13 @@ function Logo() {
 export default function Home() {
   const profile = useProfile();
   const history = useHistory();
+  // Ticks every minute so "today", the goal ring and the streak roll over at midnight.
+  const now = useNow();
 
-  const summary = useMemo(() => getSummary(history), [history]);
+  const summary = useMemo(() => getSummary(history, now), [history, now]);
   const roundsToday = useMemo(
-    () => getDailyActivity(1, history)[0]?.rounds ?? 0,
-    [history],
+    () => getDailyActivity(1, history, now)[0]?.rounds ?? 0,
+    [history, now],
   );
   const gameStats = useMemo(() => buildGameStats(history), [history]);
 
@@ -140,7 +143,7 @@ export default function Home() {
             <SectionHeading title="Continue" />
             <ContinueCard
               game={lastGame}
-              eyebrow={[formatRelativeTime(last.playedAt), last.variantLabel]
+              eyebrow={[formatRelativeTime(last.playedAt, now), last.variantLabel]
                 .filter(Boolean)
                 .join(" · ")}
               title={lastGame.title}
@@ -183,7 +186,7 @@ export default function Home() {
             <StatCard
               icon={Flame}
               tone="orange"
-              label="Best streak"
+              label="Longest"
               value={summary.longestDayStreak}
               hint={summary.longestDayStreak === 1 ? "day" : "days"}
             />

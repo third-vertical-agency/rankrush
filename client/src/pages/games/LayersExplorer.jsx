@@ -146,9 +146,9 @@ function Study({ initialTopic, onPlay }) {
                 type="button"
                 aria-pressed={topic === t}
                 onClick={() => switchTopic(t)}
-                className={`min-h-10 rounded-lg px-3 text-sm font-medium transition-colors ${
+                className={`min-h-11 rounded-lg px-3 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
                   topic === t
-                    ? "bg-card text-foreground shadow-sm"
+                    ? "bg-card text-foreground shadow-sm dark:bg-input/50"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
